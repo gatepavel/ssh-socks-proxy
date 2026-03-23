@@ -1,0 +1,40 @@
+# Пример конфигурации SSH SOCKS5 Proxy
+# Скопируйте этот файл как proxy_config.conf и отредактируйте под свои нужды
+
+# Основные параметры подключения
+SERVER=example.com
+SSH_PORT=22
+USERNAME=myuser
+# PASSWORD=mypassword  # Опционально, лучше использовать SSH ключи
+
+# Настройки прокси
+LOCAL_PORT=1080
+
+# Автоподключение при старте приложения
+# CONNECT_ON_START=false
+
+# Дополнительные опции
+COMPRESSION=true
+VERBOSE=false
+ACCEPT_KEYS=true
+KEEPALIVE=true
+
+# Примеры для разных серверов:
+
+# Сервер 1 - Домашний
+# SERVER=home.example.com
+# SSH_PORT=22
+# USERNAME=homeuser
+# LOCAL_PORT=1080
+
+# Сервер 2 - Рабочий
+# SERVER=work.example.com
+# SSH_PORT=2222
+# USERNAME=workuser
+# LOCAL_PORT=1081
+
+# Сервер 3 - VPS
+# SERVER=192.168.1.100
+# SSH_PORT=22
+# USERNAME=root
+# LOCAL_PORT=1082

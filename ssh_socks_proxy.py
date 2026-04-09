@@ -12,7 +12,37 @@ import signal
 import os
 import sys
 import time
+import base64
 from datetime import datetime
+
+# Иконка Telegram (28x28 PNG, круглая, прозрачный фон, base64)
+TELEGRAM_ICON_B64 = (
+    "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"
+)
 
 
 class SSHProxyApp:
@@ -21,7 +51,7 @@ class SSHProxyApp:
         self.root.title("SSH SOCKS5 Proxy Manager")
         self.root.geometry("600x700")
         self.root.resizable(True, True)
-        
+
         # Процесс SSH
         self.ssh_process = None
         self.is_running = False
@@ -37,46 +67,53 @@ class SSHProxyApp:
         # Таймаут на "потерю связи" для SSH (примерно за это время ssh завершится после пропадания связи).
         # Используем: ServerAliveInterval * ServerAliveCountMax (приближенно).
         self.connection_loss_timeout_seconds = 5
-        
+
         self.config_path = os.path.join(
             os.path.dirname(os.path.abspath(__file__)),
             "proxy_config.conf"
         )
-        
+
+        # Загружаем иконку Telegram из base64
+        icon_data = base64.b64decode(TELEGRAM_ICON_B64)
+        self.telegram_icon = tk.PhotoImage(data=base64.b64encode(icon_data).decode())
+
         # Настройка интерфейса
         self.setup_ui()
-        
+
         # Подгружаем сохраненные настройки при старте приложения (если файл существует)
         self.load_config()
+
+        # Обновляем ссылку для Telegram
+        self.update_telegram_link_entry()
 
         # Автоподключение при старте (галочка по умолчанию выключена)
         if self.connect_on_start_var.get():
             # Даем tkinter шанс полностью отрисовать UI
             self.root.after(300, self.start_proxy)
-        
+
         # Обработка закрытия окна
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
-    
+
     def setup_ui(self):
         """Создание пользовательского интерфейса"""
-        
+
         # Главный фрейм
         main_frame = ttk.Frame(self.root, padding="10")
         main_frame.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
-        
+
         # Настройка растягивания
         self.root.columnconfigure(0, weight=1)
         self.root.rowconfigure(0, weight=1)
         main_frame.columnconfigure(1, weight=1)
-        
+
         # Заголовок
-        title = ttk.Label(main_frame, text="SSH SOCKS5 Proxy", 
-                         font=('Helvetica', 16, 'bold'))
+        title = ttk.Label(main_frame, text="SSH SOCKS5 Proxy",
+                          font=('Helvetica', 16, 'bold'))
         title.grid(row=0, column=0, columnspan=2, pady=(0, 20))
-        
+
         # Поля ввода
         row = 1
-        
+
         # Удаленный сервер
         ttk.Label(main_frame, text="Удаленный сервер:").grid(
             row=row, column=0, sticky=tk.W, pady=5)
@@ -84,7 +121,7 @@ class SSHProxyApp:
         self.server_entry.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=5, padx=(10, 0))
         self.server_entry.insert(0, "example.com")
         row += 1
-        
+
         # Порт SSH
         ttk.Label(main_frame, text="Порт SSH:").grid(
             row=row, column=0, sticky=tk.W, pady=5)
@@ -92,7 +129,7 @@ class SSHProxyApp:
         self.port_entry.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=5, padx=(10, 0))
         self.port_entry.insert(0, "22")
         row += 1
-        
+
         # Логин
         ttk.Label(main_frame, text="Логин:").grid(
             row=row, column=0, sticky=tk.W, pady=5)
@@ -100,43 +137,83 @@ class SSHProxyApp:
         self.username_entry.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=5, padx=(10, 0))
         self.username_entry.insert(0, "user")
         row += 1
-        
+
         # Пароль
         ttk.Label(main_frame, text="Пароль:").grid(
             row=row, column=0, sticky=tk.W, pady=5)
         self.password_entry = ttk.Entry(main_frame, width=40, show="*")
         self.password_entry.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=5, padx=(10, 0))
         row += 1
-        
+
         # Локальный порт
         ttk.Label(main_frame, text="Локальный порт SOCKS5:").grid(
             row=row, column=0, sticky=tk.W, pady=5)
         self.local_port_entry = ttk.Entry(main_frame, width=40)
         self.local_port_entry.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=5, padx=(10, 0))
         self.local_port_entry.insert(0, "1080")
+        self.local_port_entry.bind('<KeyRelease>', lambda e: self.update_telegram_link_entry())
         row += 1
-        
+
+        # Ссылка для Telegram
+        ttk.Label(main_frame, text="Ссылка для Telegram:").grid(
+            row=row, column=0, sticky=tk.W, pady=5)
+        link_frame = ttk.Frame(main_frame)
+        link_frame.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=5, padx=(10, 0))
+
+        self.telegram_link_entry = ttk.Entry(link_frame, width=30)
+        self.telegram_link_entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        # Кнопка открытия Telegram с иконкой
+        if self.telegram_icon:
+            tg_btn = tk.Button(
+                link_frame,
+                image=self.telegram_icon,
+                command=self.open_telegram_link,
+                relief=tk.FLAT,
+                bd=0,
+                highlightthickness=0,
+                cursor="hand2",
+                bg=self.root.cget("bg"),
+                activebackground=self.root.cget("bg"),
+            )
+
+            # Подстраиваем фон кнопки под реальный фон окна после отрисовки
+            def _fix_btn_bg(btn=tg_btn):
+                try:
+                    bg = self.root.winfo_rgb(self.root.cget("bg"))
+                    hex_bg = "#{:02x}{:02x}{:02x}".format(bg[0] >> 8, bg[1] >> 8, bg[2] >> 8)
+                    btn.config(bg=hex_bg, activebackground=hex_bg)
+                except Exception:
+                    pass
+
+            self.root.after(50, _fix_btn_bg)
+        else:
+            tg_btn = ttk.Button(link_frame, text="✈️",
+                                command=self.open_telegram_link, width=3)
+        tg_btn.pack(side=tk.LEFT, padx=5)
+        row += 1
+
         # Дополнительные опции
         ttk.Separator(main_frame, orient='horizontal').grid(
             row=row, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=15)
         row += 1
-        
+
         # Чекбоксы
         self.compression_var = tk.BooleanVar(value=True)
-        ttk.Checkbutton(main_frame, text="Использовать сжатие (-C)", 
-                       variable=self.compression_var).grid(
+        ttk.Checkbutton(main_frame, text="Использовать сжатие (-C)",
+                        variable=self.compression_var).grid(
             row=row, column=0, columnspan=2, sticky=tk.W, pady=5)
         row += 1
-        
+
         self.verbose_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(main_frame, text="Подробный вывод (-v)", 
-                       variable=self.verbose_var).grid(
+        ttk.Checkbutton(main_frame, text="Подробный вывод (-v)",
+                        variable=self.verbose_var).grid(
             row=row, column=0, columnspan=2, sticky=tk.W, pady=5)
         row += 1
 
         self.reconnect_var = tk.BooleanVar(value=False)
         ttk.Checkbutton(main_frame, text="Переподключаться при обрыве связи",
-                       variable=self.reconnect_var).grid(
+                        variable=self.reconnect_var).grid(
             row=row, column=0, columnspan=2, sticky=tk.W, pady=5)
         row += 1
 
@@ -148,44 +225,44 @@ class SSHProxyApp:
             command=self.save_config,
         ).grid(row=row, column=0, columnspan=2, sticky=tk.W, pady=5)
         row += 1
-        
+
         # Кнопки управления
         button_frame = ttk.Frame(main_frame)
         button_frame.grid(row=row, column=0, columnspan=2, pady=20)
-        
-        self.start_button = ttk.Button(button_frame, text="Запустить прокси", 
+
+        self.start_button = ttk.Button(button_frame, text="Запустить прокси",
                                        command=self.start_proxy, width=20)
         self.start_button.pack(side=tk.LEFT, padx=5)
-        
-        self.stop_button = ttk.Button(button_frame, text="Остановить прокси", 
-                                     command=self.stop_proxy, width=20, 
-                                     state=tk.DISABLED)
+
+        self.stop_button = ttk.Button(button_frame, text="Остановить прокси",
+                                      command=self.stop_proxy, width=20,
+                                      state=tk.DISABLED)
         self.stop_button.pack(side=tk.LEFT, padx=5)
         row += 1
-        
+
         # Статус
-        self.status_label = ttk.Label(main_frame, text="Статус: Не запущено", 
-                                     font=('Helvetica', 11, 'bold'))
+        self.status_label = ttk.Label(main_frame, text="Статус: Не запущено",
+                                      font=('Helvetica', 11, 'bold'))
         self.status_label.grid(row=row, column=0, columnspan=2, pady=10)
         row += 1
-        
+
         # Лог
         ttk.Label(main_frame, text="Лог:").grid(
             row=row, column=0, columnspan=2, sticky=tk.W, pady=(10, 5))
         row += 1
-        
-        self.log_text = scrolledtext.ScrolledText(main_frame, height=15, 
+
+        self.log_text = scrolledtext.ScrolledText(main_frame, height=15,
                                                   width=70, state=tk.DISABLED)
-        self.log_text.grid(row=row, column=0, columnspan=2, 
-                          sticky=(tk.W, tk.E, tk.N, tk.S), pady=(0, 10))
+        self.log_text.grid(row=row, column=0, columnspan=2,
+                           sticky=(tk.W, tk.E, tk.N, tk.S), pady=(0, 10))
         main_frame.rowconfigure(row, weight=1)
         row += 1
-        
+
         # Кнопка очистки лога
-        ttk.Button(main_frame, text="Очистить лог", 
-                  command=self.clear_log).grid(
+        ttk.Button(main_frame, text="Очистить лог",
+                   command=self.clear_log).grid(
             row=row, column=0, columnspan=2, pady=5)
-    
+
     def log(self, message):
         """Добавление сообщения в лог"""
         timestamp = datetime.now().strftime("%H:%M:%S")
@@ -203,8 +280,7 @@ class SSHProxyApp:
             if current_bytes <= self.max_log_bytes:
                 return
 
-            # Оставляем только самые свежие строки, пока не уложимся в лимит.
-            lines = content.splitlines(True)  # keepends=True
+            lines = content.splitlines(True)
             kept = []
             total = 0
             for line in reversed(lines):
@@ -219,14 +295,49 @@ class SSHProxyApp:
             self.log_text.delete("1.0", tk.END)
             self.log_text.insert(tk.END, new_content)
         except Exception:
-            # Ограничение лога не критично для работы приложения.
             return
-    
+
     def clear_log(self):
         """Очистка лога"""
         self.log_text.config(state=tk.NORMAL)
         self.log_text.delete(1.0, tk.END)
         self.log_text.config(state=tk.DISABLED)
+
+    def generate_telegram_link(self):
+        """Генерация ссылки на прокси для Telegram"""
+        port = self.local_port_entry.get().strip()
+        if not port:
+            port = "1080"
+        return f"https://t.me/socks?server=localhost&port={port}"
+
+    def copy_telegram_link(self):
+        """Копирование ссылки в буфер обмена"""
+        link = self.generate_telegram_link()
+        self.root.clipboard_clear()
+        self.root.clipboard_append(link)
+        self.log(f"Ссылка скопирована в буфер: {link}")
+
+    def open_telegram_link(self):
+        """Открытие ссылки в Telegram"""
+        port = self.local_port_entry.get().strip()
+        if not port:
+            port = "1080"
+        # Используем tg:// схему для прямого открытия в Telegram
+        tg_link = f"tg://socks?server=localhost&port={port}"
+        try:
+            subprocess.run(['open', tg_link], check=True)
+            self.log(f"Открытие настроек прокси в Telegram: localhost:{port}")
+        except Exception as e:
+            link = self.generate_telegram_link()
+            import webbrowser
+            webbrowser.open(link)
+            self.log(f"Открытие через браузер: {link}")
+
+    def update_telegram_link_entry(self):
+        """Обновление поля со ссылкой для Telegram"""
+        link = self.generate_telegram_link()
+        self.telegram_link_entry.delete(0, tk.END)
+        self.telegram_link_entry.insert(0, link)
 
     def _parse_bool(self, value):
         """Преобразование строкового булева значения в bool."""
@@ -256,7 +367,6 @@ class SSHProxyApp:
                     k, v = line.split("=", 1)
                     data[k.strip()] = v.strip()
         except Exception as e:
-            # Файл конфигурации не критичен для старта приложения.
             try:
                 self.log(f"Не удалось загрузить конфиг: {e}")
             except Exception:
@@ -292,12 +402,12 @@ class SSHProxyApp:
         if connect_on_start is not None:
             self.connect_on_start_var.set(connect_on_start)
 
-        # PASSWORD можно указать в конфиге. Если не указан — поле останется пустым.
         password = data.get("PASSWORD")
         if password:
             set_entry(self.password_entry, password)
 
         self.log("Конфиг proxy_config.conf загружен")
+        self.update_telegram_link_entry()
 
     def save_config(self):
         """Сохранение текущих настроек в proxy_config.conf."""
@@ -307,7 +417,6 @@ class SSHProxyApp:
         password = self.password_entry.get()
         local_port = self.local_port_entry.get().strip()
 
-        # В лог пароль не выводим (но при наличии сохраняем его в конфиг как есть).
         lines = [
             f"SERVER={server}",
             f"SSH_PORT={port}",
@@ -327,22 +436,22 @@ class SSHProxyApp:
             self.log("Настройки сохранены в proxy_config.conf")
         except Exception as e:
             self.log(f"Не удалось сохранить конфиг: {e}")
-    
+
     def validate_inputs(self):
         """Валидация введенных данных"""
         server = self.server_entry.get().strip()
         port = self.port_entry.get().strip()
         username = self.username_entry.get().strip()
         local_port = self.local_port_entry.get().strip()
-        
+
         if not server:
             messagebox.showerror("Ошибка", "Укажите адрес удаленного сервера")
             return False
-        
+
         if not username:
             messagebox.showerror("Ошибка", "Укажите логин")
             return False
-        
+
         try:
             port_num = int(port)
             if port_num < 1 or port_num > 65535:
@@ -350,7 +459,7 @@ class SSHProxyApp:
         except ValueError:
             messagebox.showerror("Ошибка", "Порт SSH должен быть числом от 1 до 65535")
             return False
-        
+
         try:
             local_port_num = int(local_port)
             if local_port_num < 1 or local_port_num > 65535:
@@ -358,77 +467,67 @@ class SSHProxyApp:
         except ValueError:
             messagebox.showerror("Ошибка", "Локальный порт должен быть числом от 1 до 65535")
             return False
-        
+
         return True
-    
+
     def start_proxy(self):
         """Запуск SSH прокси"""
         if not self.validate_inputs():
             return
-        
+
         if self.is_running:
             messagebox.showwarning("Внимание", "Прокси уже запущен")
             return
-        
+
         self.user_stopped = False
         self.reconnect_attempt = 0
 
-        # Получение параметров
         server = self.server_entry.get().strip()
         port = self.port_entry.get().strip()
         username = self.username_entry.get().strip()
         password = self.password_entry.get()
         local_port = self.local_port_entry.get().strip()
 
-        # Автосохранение настроек перед установкой соединения
         self.save_config()
-        
-        # Формирование команды SSH
+
         cmd = [
             'ssh',
-            '-D', local_port,  # Dynamic port forwarding (SOCKS5)
-            '-N',              # No remote command
-            '-p', port,        # SSH port
+            '-D', local_port,
+            '-N',
+            '-p', port,
         ]
-        
+
         if self.compression_var.get():
-            cmd.append('-C')   # Compression
-        
+            cmd.append('-C')
+
         if not self.verbose_var.get():
-            cmd.append('-q')   # Quiet mode
+            cmd.append('-q')
         else:
-            cmd.append('-v')   # Verbose mode
-        
-        # Дополнительные опции для автоматического принятия ключей
+            cmd.append('-v')
+
         cmd.extend([
             '-o', 'StrictHostKeyChecking=no',
             '-o', 'UserKnownHostsFile=/dev/null',
         ])
 
-        # Таймаут "потери связи": ssh завершится примерно через заданное время без ответа.
-        # При CountMax=1 фактически получаем около ServerAliveInterval секунд.
         cmd.extend([
             '-o', f'ServerAliveInterval={self.connection_loss_timeout_seconds}',
             '-o', 'ServerAliveCountMax=1',
         ])
-        
+
         cmd.append(f'{username}@{server}')
-        
+
         self.log(f"Запуск SSH туннеля: {' '.join(cmd[:-3])} [credentials hidden]")
-        
-        # Сохраняем параметры на случай автопереподключения
+
         self.last_cmd = cmd[:]
         self.last_password = password
 
-        # Запуск в отдельном потоке
         thread = threading.Thread(target=self._run_ssh, args=(cmd, password))
         thread.daemon = True
         thread.start()
-    
+
     def _start_proxy_from_saved_params(self):
         """Запуск SSH прокси по сохраненным параметрам"""
-        # Важно: при завершении ssh_process объект может ещё быть непустым,
-        # но сам процесс уже мертв. Проверяем poll(), а не просто truthiness.
         if self.ssh_process and self.ssh_process.poll() is None:
             return
         if not self.last_cmd:
@@ -437,7 +536,6 @@ class SSHProxyApp:
             self.reconnect_in_progress = False
             return
 
-        # Новая попытка подключения завершает период ожидания
         self.reconnect_in_progress = False
         self.user_stopped = False
 
@@ -445,7 +543,6 @@ class SSHProxyApp:
         password = self.last_password
         self.reconnect_attempt += 1
 
-        # Извлекаем параметры из уже собранной команды (без пароля) для логов.
         local_port = None
         ssh_port = None
         remote_target = cmd[-1] if cmd else ""
@@ -466,14 +563,11 @@ class SSHProxyApp:
     def _run_ssh(self, cmd, password):
         """Выполнение SSH команды в фоне"""
         try:
-            # Если пароль указан, используем sshpass
             if password:
-                # Проверка наличия sshpass
                 try:
-                    subprocess.run(['which', 'sshpass'], 
-                                 check=True, 
-                                 capture_output=True)
-                    # sshpass найден, используем его
+                    subprocess.run(['which', 'sshpass'],
+                                   check=True,
+                                   capture_output=True)
                     cmd = ['sshpass', '-p', password] + cmd
                     self.log("Использую sshpass для аутентификации")
                 except subprocess.CalledProcessError:
@@ -481,8 +575,7 @@ class SSHProxyApp:
                         "ВНИМАНИЕ: sshpass не установлен. Установите через: brew install hudochenkov/sshpass/sshpass"))
                     self.root.after(0, lambda: self.log(
                         "Попытка подключения с интерактивным вводом пароля..."))
-            
-            # Запуск процесса
+
             self.ssh_process = subprocess.Popen(
                 cmd,
                 stdout=subprocess.PIPE,
@@ -490,31 +583,29 @@ class SSHProxyApp:
                 stdin=subprocess.PIPE,
                 text=True
             )
-            
+
             self.is_running = True
             self.reconnect_in_progress = False
             self.root.after(0, self._update_ui_running)
             self.root.after(0, lambda: self.log("SSH туннель запущен успешно"))
             self.root.after(0, lambda: self.log(
                 f"SOCKS5 прокси доступен на localhost:{self.local_port_entry.get()}"))
-            
-            # Мониторинг вывода
+
             while self.is_running and self.ssh_process:
                 if self.ssh_process.poll() is not None:
-                    # Процесс завершился
                     stderr = self.ssh_process.stderr.read()
                     if stderr:
                         self.root.after(0, lambda msg=stderr: self.log(f"Ошибка: {msg}"))
                     self.root.after(0, self._handle_ssh_exit)
                     break
-        
+
         except Exception as e:
             self.is_running = False
             self.root.after(0, lambda: self.log(f"Ошибка запуска: {str(e)}"))
             self.root.after(0, self._update_ui_stopped)
             self.root.after(0, lambda: messagebox.showerror(
                 "Ошибка", f"Не удалось запустить SSH туннель:\n{str(e)}"))
-    
+
     def _handle_ssh_exit(self):
         """Обработка завершения SSH процесса"""
         if not self.is_running:
@@ -523,7 +614,6 @@ class SSHProxyApp:
         self.log("SSH туннель неожиданно завершился")
         self.ssh_process = None
 
-        # Если пользователь не останавливал вручную и включен автоперезапуск — делаем переподключение.
         if self.reconnect_var.get() and not self.user_stopped:
             if self.reconnect_in_progress:
                 return
@@ -544,12 +634,12 @@ class SSHProxyApp:
             thread.start()
         else:
             self.stop_proxy(manual=False)
-    
+
     def stop_proxy(self, manual=True):
         """Остановка SSH прокси"""
         if not self.is_running:
             return
-        
+
         self.user_stopped = manual
         self.reconnect_in_progress = False
         if manual:
@@ -557,33 +647,30 @@ class SSHProxyApp:
 
         self.log("Остановка SSH туннеля...")
         self.is_running = False
-        
+
         if self.ssh_process:
             try:
-                # Попытка корректного завершения
                 self.ssh_process.terminate()
                 try:
                     self.ssh_process.wait(timeout=3)
                 except subprocess.TimeoutExpired:
-                    # Принудительное завершение
                     self.ssh_process.kill()
                     self.ssh_process.wait()
-                
+
                 self.log("SSH туннель остановлен")
             except Exception as e:
                 self.log(f"Ошибка при остановке: {str(e)}")
             finally:
                 self.ssh_process = None
-        
+
         self._update_ui_stopped()
-    
+
     def _update_ui_running(self):
         """Обновление UI при запущенном прокси"""
         self.start_button.config(state=tk.DISABLED)
         self.stop_button.config(state=tk.NORMAL)
         self.status_label.config(text="Статус: Запущено ✓", foreground="green")
-        
-        # Блокировка полей ввода
+
         self.server_entry.config(state=tk.DISABLED)
         self.port_entry.config(state=tk.DISABLED)
         self.username_entry.config(state=tk.DISABLED)
@@ -595,32 +682,30 @@ class SSHProxyApp:
         self.start_button.config(state=tk.DISABLED)
         self.stop_button.config(state=tk.NORMAL)
         self.status_label.config(text="Статус: Переподключение...", foreground="orange")
-        
-        # Держим поля заблокированными, чтобы пользователь не мешал сохраненным параметрам.
+
         self.server_entry.config(state=tk.DISABLED)
         self.port_entry.config(state=tk.DISABLED)
         self.username_entry.config(state=tk.DISABLED)
         self.password_entry.config(state=tk.DISABLED)
         self.local_port_entry.config(state=tk.DISABLED)
-    
+
     def _update_ui_stopped(self):
         """Обновление UI при остановленном прокси"""
         self.start_button.config(state=tk.NORMAL)
         self.stop_button.config(state=tk.DISABLED)
         self.status_label.config(text="Статус: Не запущено", foreground="black")
-        
-        # Разблокировка полей ввода
+
         self.server_entry.config(state=tk.NORMAL)
         self.port_entry.config(state=tk.NORMAL)
         self.username_entry.config(state=tk.NORMAL)
         self.password_entry.config(state=tk.NORMAL)
         self.local_port_entry.config(state=tk.NORMAL)
-    
+
     def on_closing(self):
         """Обработка закрытия приложения"""
         if self.is_running:
-            if messagebox.askokcancel("Выход", 
-                                     "SSH туннель все еще активен. Остановить и выйти?"):
+            if messagebox.askokcancel("Выход",
+                                      "SSH туннель все еще активен. Остановить и выйти?"):
                 self.stop_proxy(manual=True)
                 self.root.destroy()
         else:

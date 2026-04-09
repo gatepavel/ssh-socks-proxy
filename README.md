@@ -197,6 +197,3 @@ ssh-copy-id user@remote_host
 
 MIT License
 
-## Автор
-
-Создано для использования на macOS
